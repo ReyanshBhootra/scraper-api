@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Website to Markdown Scraper</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --border: #262b36;
+    --text: #e8eaed;
+    --muted: #9aa2b1;
+    --accent: #4fd1a5;
+    --accent-dark: #2f9d76;
+    --danger: #e0665a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    background: radial-gradient(circle at top left, #1a1f2b, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 40px 20px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); margin: 0 0 28px; font-size: 0.95rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  .row { margin-bottom: 16px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  input[type="text"], input[type="number"], input[type="url"] {
+    width: 100%;
+    background: #0d0f14;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.95rem;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  .advanced-toggle {
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 0.85rem;
+    user-select: none;
+    display: inline-block;
+    margin-bottom: 6px;
+  }
+  #advanced { display: none; }
+  #advanced.open { display: block; }
+  button {
+    background: var(--accent);
+    color: #06251b;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 20px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+  }
+  button:hover { background: var(--accent-dark); color: #fff; }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+  #result { display: none; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+  .stat { background: #0d0f14; border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+  .stat .value { font-size: 1.4rem; font-weight: 700; color: var(--accent); }
+  .stat .label { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+  .status-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .status-completed { background: rgba(79,209,165,0.15); color: var(--accent); }
+  .status-partial_success { background: rgba(230,190,90,0.15); color: #e6be5a; }
+  .status-failed { background: rgba(224,102,90,0.15); color: var(--danger); }
+  a.download {
+    display: inline-block;
+    margin-top: 8px;
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 0.9rem;
+    border: 1px solid var(--accent);
+    padding: 8px 14px;
+    border-radius: 8px;
+  }
+  a.download:hover { background: var(--accent); color: #06251b; }
+  #error {
+    display: none;
+    background: rgba(224,102,90,0.1);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    margin-top: 16px;
+  }
+  #spinner {
+    display: none;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-top: 12px;
+  }
+  .failed-list { font-size: 0.85rem; color: var(--muted); margin-top: 10px; max-height: 140px; overflow-y: auto; }
+  .failed-list div { padding: 4px 0; border-bottom: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Website to Markdown Scraper</h1>
+  <p class="subtitle">Enter a site, it crawls every page on that domain and hands you back one Markdown file.</p>
+
+  <div class="card">
+    <form id="scrapeForm">
+      <div class="row">
+        <label for="url">Website URL</label>
+        <input type="url" id="url" placeholder="https://example.com" required />
+      </div>
+
+      <div class="two-col row">
+        <div>
+          <label for="max_pages">Max pages</label>
+          <input type="number" id="max_pages" value="50" min="1" max="2000" />
+        </div>
+        <div>
+          <label for="output_filename">Output filename (optional)</label>
+          <input type="text" id="output_filename" placeholder="auto-generated" />
+        </div>
+      </div>
+
+      <span class="advanced-toggle" onclick="toggleAdvanced()">+ Advanced options</span>
+      <div id="advanced">
+        <div class="two-col row">
+          <div>
+            <label for="delay">Delay between requests (seconds)</label>
+            <input type="number" id="delay" step="0.1" placeholder="1.0" />
+          </div>
+          <div>
+            <label for="max_concurrent">Max concurrent requests</label>
+            <input type="number" id="max_concurrent" placeholder="5" />
+          </div>
+        </div>
+        <div class="row">
+          <label for="include_paths">Only crawl paths matching (comma-separated regex, optional)</label>
+          <input type="text" id="include_paths" placeholder="e.g. ^/blog/" />
+        </div>
+        <div class="row">
+          <label for="exclude_paths">Skip paths matching (comma-separated regex, optional)</label>
+          <input type="text" id="exclude_paths" placeholder="e.g. ^/admin/" />
+        </div>
+      </div>
+
+      <button type="submit" id="submitBtn">Scrape website</button>
+    </form>
+    <div id="spinner">Crawling... this can take a bit for larger sites.</div>
+    <div id="error"></div>
+  </div>
+
+  <div class="card" id="result">
+    <span id="statusBadge" class="status-badge"></span>
+    <div class="stat-grid">
+      <div class="stat"><div class="value" id="statPages">0</div><div class="label">Pages scraped</div></div>
+      <div class="stat"><div class="value" id="statFailed">0</div><div class="label">Pages failed</div></div>
+      <div class="stat"><div class="value" id="statDuration">0s</div><div class="label">Duration</div></div>
+    </div>
+    <a id="downloadLink" class="download" href="#" download>Download Markdown file</a>
+    <div id="failedList" class="failed-list"></div>
+  </div>
+</div>
+
+<script>
+function toggleAdvanced() {
+  document.getElementById('advanced').classList.toggle('open');
+}
+
+function parsePatterns(value) {
+  if (!value.trim()) return null;
+  return value.split(',').map(v => v.trim()).filter(Boolean);
+}
+
+document.getElementById('scrapeForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const submitBtn = document.getElementById('submitBtn');
+  const spinner = document.getElementById('spinner');
+  const errorBox = document.getElementById('error');
+  const resultCard = document.getElementById('result');
+
+  errorBox.style.display = 'none';
+  resultCard.style.display = 'none';
+  spinner.style.display = 'block';
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Scraping...';
+
+  const payload = {
+    url: document.getElementById('url').value,
+    max_pages: parseInt(document.getElementById('max_pages').value) || 50,
+  };
+
+  const outputFilename = document.getElementById('output_filename').value.trim();
+  if (outputFilename) payload.output_filename = outputFilename.endsWith('.md') ? outputFilename : outputFilename + '.md';
+
+  const delay = document.getElementById('delay').value;
+  if (delay) payload.delay = parseFloat(delay);
+
+  const maxConcurrent = document.getElementById('max_concurrent').value;
+  if (maxConcurrent) payload.max_concurrent = parseInt(maxConcurrent);
+
+  const includePaths = parsePatterns(document.getElementById('include_paths').value);
+  if (includePaths) payload.include_paths = includePaths;
+
+  const excludePaths = parsePatterns(document.getElementById('exclude_paths').value);
+  if (excludePaths) payload.exclude_paths = excludePaths;
+
+  try {
+    const res = await fetch('/scrape', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.detail || 'Something went wrong while scraping.');
+    }
+
+    document.getElementById('statPages').textContent = data.pages_scraped;
+    document.getElementById('statFailed').textContent = data.pages_failed;
+    document.getElementById('statDuration').textContent = data.duration_seconds + 's';
+
+    const badge = document.getElementById('statusBadge');
+    badge.textContent = data.status.replace('_', ' ');
+    badge.className = 'status-badge status-' + data.status;
+
+    const filename = data.output_file_path.split(/[\\/]/).pop();
+    const link = document.getElementById('downloadLink');
+    link.href = '/files/' + encodeURIComponent(filename);
+    link.textContent = 'Download ' + filename;
+
+    const failedListEl = document.getElementById('failedList');
+    failedListEl.innerHTML = '';
+    if (data.failed_pages && data.failed_pages.length) {
+      data.failed_pages.forEach(p => {
+        const div = document.createElement('div');
+        div.textContent = p.url + ' - ' + p.error;
+        failedListEl.appendChild(div);
+      });
+    }
+
+    resultCard.style.display = 'block';
+  } catch (err) {
+    errorBox.textContent = err.message;
+    errorBox.style.display = 'block';
+  } finally {
+    spinner.style.display = 'none';
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Scrape website';
+  }
+});
+</script>
+</body>
+</html>
